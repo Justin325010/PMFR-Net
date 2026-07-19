@@ -1,0 +1,36 @@
+﻿# =============================================================================
+# PMFR-Net Dependencies
+# =============================================================================
+
+# Core
+torch>=2.0.0
+torchvision>=0.15.0
+numpy>=1.24.0
+scipy>=1.10.0
+
+# Data handling
+pandas>=2.0.0
+openpyxl>=3.1.0           # Excel support
+scipy>=1.10.0              # .mat file support
+h5py>=3.9.0
+
+# Configuration
+pyyaml>=6.0
+omegaconf>=2.3.0
+
+# Visualization
+matplotlib>=3.7.0
+seaborn>=0.12.0
+
+# Logging
+tensorboard>=2.13.0
+tqdm>=4.65.0
+# wandb>=0.15.0            # Optional: uncomment if using Weights & Biases
+
+# Physics
+# (all implemented in pure PyTorch — no external physics libraries needed)
+
+# Development
+pytest>=7.4.0
+black>=23.0.0              # Formatter
+isort>=5.12.0              # Import sorting

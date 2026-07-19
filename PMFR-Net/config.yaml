@@ -1,0 +1,174 @@
+﻿# =============================================================================
+# PMFR-Net: Physics-informed Multi-component Flame Radiation Reconstruction Network
+# Configuration File
+# =============================================================================
+
+# ----------------------------- Project Info ----------------------------------
+project:
+  name: "PMFR-Net"
+  version: "1.0.0"
+  description: "Physics-informed Multi-component Flame Radiation Reconstruction"
+
+# ---------------------------- Data Configuration -----------------------------
+data:
+  root_dir: "./data"                        # Original data directory
+  processed_dir: "./data/processed"         # Processed data directory
+  formats: ["csv", "xlsx", "mat", "npy"]   # Supported data formats
+  height_points: 100                        # Spatial grid points along height z
+  species: ["CO2", "CO", "H2O"]            # Species to track
+  input_features: ["T", "Y_CO2", "Y_CO", "Y_H2O", "phi"]
+  output_features: ["q_rad"]
+  phi_values: [0.8, 0.9, 1.0, 1.1, 1.2]   # Equivalence ratios
+
+  # Train/val/test split
+  split:
+    train_ratio: 0.70
+    val_ratio: 0.15
+    test_ratio: 0.15
+    seed: 42
+
+  # Normalization
+  normalization:
+    temperature:
+      method: "minmax"       # (T - Tmin) / (Tmax - Tmin)
+    species:
+      method: "minmax"       # 0-1 normalization
+    radiation:
+      method: "minmax"
+
+# ----------------------- Multi-Physics Encoder (MPE) -------------------------
+mpe:
+  input_dim: 4              # T, CO2, CO, H2O
+  condition_dim: 1          # phi
+  hidden_dims: [128, 128, 128]
+  latent_dim: 64
+  activation: "gelu"
+  dropout: 0.1
+  use_batch_norm: true
+  num_species_branches: 3   # CO2, CO, H2O
+
+# ---------------------------- Fusion Network ---------------------------------
+fusion:
+  feature_dim: 64            # From MPE latent
+  hidden_dims: [128, 128]
+  output_dim: 64
+  activation: "gelu"
+  dropout: 0.1
+
+# ---------------------------- Radiation PINN ---------------------------------
+pinn:
+  input_dim: 64              # Fused features
+  hidden_dims: [256, 256, 256, 256]
+  output_dim: 1              # q_rad or I_lambda
+  activation: "gelu"
+  dropout: 0.05
+  use_spectral_bias: true    # Fourier features for high-frequency
+  spectral_frequencies: 64
+
+# ------------------------------ Physics --------------------------------------
+physics:
+  # Radiative Transfer Equation
+  rte:
+    enabled: true
+    absorption_model: "wsgg"     # Weighted-Sum-of-Gray-Gases
+    num_gray_gases: 4
+    lambda_range: [1.0e-6, 25.0e-6]  # 1-25 micrometers
+
+  # Boltzmann Radiation
+  boltzmann:
+    enabled: true
+    stefan_boltzmann: 5.670374419e-8  # W/(m^2·K^4)
+    emissivity:
+      CO2: 0.065
+      CO: 0.035
+      H2O: 0.075
+
+  # Species transport
+  species_transport:
+    enabled: true
+    density: 1.164          # kg/m^3 (air at ~300K)
+    velocity: 0.5           # m/s (characteristic)
+    diff_coeff: 1.5e-5      # m^2/s
+
+  # Temperature gradient
+  temperature_gradient:
+    enabled: true
+    thermal_diffusivity: 2.2e-5  # m^2/s
+
+# ----------------------------- Loss Weights ----------------------------------
+loss:
+  data: 1.0
+  rte: 0.5
+  boltzmann: 0.3
+  species: 0.2
+  gradient: 0.1
+
+  # Adaptive weighting
+  adaptive: true
+  adapt_every: 100           # epochs
+  adapt_method: "gradient_normalization"   # or "uncertainty"
+
+# ------------------------------ Training -------------------------------------
+training:
+  device: "cuda"             # or "cpu"
+  epochs: 500
+  batch_size: 64
+  learning_rate: 1.0e-3
+  weight_decay: 1.0e-5
+  optimizer: "adamw"
+  scheduler:
+    name: "cosine"
+    T_max: 500
+    eta_min: 1.0e-6
+  early_stopping:
+    patience: 50
+    min_delta: 1.0e-5
+  gradient_clip: 1.0
+  mixed_precision: true
+
+# ----------------------------- Logging ---------------------------------------
+logging:
+  log_dir: "./logs"
+  checkpoint_dir: "./checkpoints"
+  save_every: 50             # epochs
+  tensorboard: true
+  wandb: false
+  wandb_project: "PMFR-Net"
+
+# --------------------------- Experiments --------------------------------------
+experiments:
+  - name: "baseline_mlp"
+    description: "MLP without physics loss"
+    use_mpe: false
+    use_physics: false
+
+  - name: "pinn_rte"
+    description: "PINN with RTE constraint"
+    use_mpe: false
+    use_physics: true
+    physics:
+      rte: {enabled: true}
+      boltzmann: {enabled: false}
+      species_transport: {enabled: false}
+      temperature_gradient: {enabled: false}
+
+  - name: "pmfr_full"
+    description: "Full PMFR-Net"
+    use_mpe: true
+    use_physics: true
+    physics:
+      rte: {enabled: true}
+      boltzmann: {enabled: true}
+      species_transport: {enabled: true}
+      temperature_gradient: {enabled: true}
+
+# ------------------------------ Visualization --------------------------------
+visualization:
+  output_dir: "./visualization/output"
+  format: "png"
+  dpi: 300
+  figsize: [8, 6]
+  color_palette: "viridis"
+  font_family: "serif"
+  show_physics_residuals: true
+  show_contribution_weights: true
